@@ -65,6 +65,7 @@
   }
   .navitem svg { font-size: 1.35em; flex: none; color: var(--accent); }
   .navitem.active { background: rgba(255,255,255,.16); font-weight: 600; }
+  .navitem.navaction { margin-top: clamp(8px, 3vh, 18px); border-top: 1px solid rgba(255,255,255,.1); border-radius: 0 0 14px 14px; font-size: clamp(13px, 3.7vh, 16px); color: var(--muted); }
   /* titolo a sinistra, orologio al centro, pulsanti a destra */
   .topbar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; flex: none; padding-bottom: 4px; }
   .topbar .title { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -552,7 +553,7 @@ Luce | lampadina | interruttore`;
   const $ = id => document.getElementById(id);
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 
-  const BUILD = '2b2b7a3ddf'; // cambia a ogni versione pubblicata: serve al pannello per accorgersi degli aggiornamenti
+  const BUILD = '4b614f0ec8'; // cambia a ogni versione pubblicata: serve al pannello per accorgersi degli aggiornamenti
   let hubDownAt = 0, rainSoon = false, alarmShownFor = null, askCb = null, lastUpdateCheck = Date.now(), wxData = null, airData = null;
   let config = store.get('casa.config.v2', DEFAULT_CONFIG);
   if (store.get('casa.edited', false) !== true) config = DEFAULT_CONFIG;
@@ -656,6 +657,12 @@ Luce | lampadina | interruttore`;
       nav.appendChild(b);
     };
     top.forEach(p => addNav(p, false));
+    if (store.get('casa.edited', false) === true) {
+      const rb = el('button', 'navitem navaction');
+      rb.innerHTML = svg('wifi'); rb.appendChild(el('span', null, 'Riavvia Internet'));
+      rb.addEventListener('click', () => askRestart(RESTART_ITEM, null));
+      nav.appendChild(rb);
+    }
 
     // sfondo
     const idx = Math.max(0, list.findIndex(p => p.name === current));
@@ -938,6 +945,19 @@ Luce | lampadina | interruttore`;
   const climaKindOf = t => /pompa|calore|caldo|heat/i.test(t) ? 'pompa' : /condiz|fredd|cool/i.test(t) ? 'condiz' : /deumid|dry/i.test(t) ? 'deumid' : /spent|off|spegn/i.test(t) ? 'off' : null;
   function climaMode() { const v = values['clima soggiorno']; return v ? climaKindOf(v) : null; }
   function climaKind(it) { if (it.toggle || it.sensor || !/clima/i.test(it.group || '') || !/soggiorno/i.test(it.page || '')) return null; return climaKindOf(it.name); } // con "spento" si illumina Spegni Monsone
+  // Riavvio di Internet/Wi-Fi: conferma, poi codice o Face ID, poi il comando rapido
+  // (la presa Shelly del router si comanda solo dal Comando rapido "Riavvia Internet": da questa pagina https
+  //  Safari bloccherebbe la chiamata http in rete locale)
+  const RESTART_RE = /whatcdog|riavvia wi-?fi|riavvia internet/i;
+  const RESTART_ITEM = { name: 'Riavvia Internet', shortcut: 'Riavvia Internet', icon: 'aggiorna', code: true, toggle: false };
+  function askRestart(it, btn) {
+    if (isFullscreen()) exitFullscreen();
+    $('askTitle').textContent = 'Riavviare Internet?';
+    $('askText').textContent = 'Router e antenna 5G si spengono e si riaccendono da soli dopo 30 secondi: la connessione torna in qualche minuto. Procedere?';
+    $('askYes').textContent = 'Riavvia';
+    askCb = () => (pin || faceId) ? askPin(`Codice per “${it.name}”`, () => run(it, btn)) : run(it, btn);
+    $('askBg').classList.add('open');
+  }
   // porte e finestre aperte secondo l'ultimo aggiornamento (senza doppioni)
   function openSensors() {
     const seen = new Map();
@@ -1081,14 +1101,7 @@ Luce | lampadina | interruttore`;
     b.append(ic, tx);
     if (it.code) { const l = el('span', 'lock'); l.innerHTML = svg('lucchetto'); b.appendChild(l); }
     b.addEventListener('click', () => {
-      if (/whatcdog|riavvia wi-?fi/i.test(it.shortcut || '')) {
-        if (isFullscreen()) exitFullscreen();
-        $('askTitle').textContent = 'Riavviare il Wi-Fi?';
-        $('askText').textContent = 'Internet cadrà per 5–6 minuti, poi torna da solo. Procedere?';
-        $('askYes').textContent = 'Riavvia';
-        askCb = () => askPin(`Codice per “${it.name}”`, () => run(it, b));
-        return $('askBg').classList.add('open');
-      }
+      if (RESTART_RE.test(it.shortcut || '')) return askRestart(it, b);
       if (secMode === 'away' || secMode === 'night') {
         const op = openSensors();
         if (op.length) return askArm(it, b, op);
@@ -1103,7 +1116,7 @@ Luce | lampadina | interruttore`;
   // ================= Comandi rapidi =================
   const baseUrl = () => location.origin + location.pathname;
   function run(it, btn) {
-    if (/whatcdog|riavvia wi-?fi/i.test(it.shortcut || '')) store.set('casa.dimAfter', Date.now());
+    if (RESTART_RE.test(it.shortcut || '')) store.set('casa.dimAfter', Date.now());
     const am = /allarme fuori casa/i.test(it.shortcut) ? 'Fuori casa' : /allarme notte/i.test(it.shortcut) ? 'Notte' : /cormorano disabilitato/i.test(it.shortcut) ? 'Disattivato' : null;
     if (am) { values['allarme'] = am; store.set('casa.values', values); store.set('casa.armedAt', Date.now()); if (am === 'Disattivato') queueSummary(); }
     if (it.toggle) { states[it.shortcut] = !states[it.shortcut]; store.set('casa.states.v2', states); }
@@ -1326,7 +1339,7 @@ Luce | lampadina | interruttore`;
     if (q.has('ok') || q.has('err') || q.has('result')) history.replaceState(null, '', baseUrl());
     if (Date.now() - store.get('casa.dimAfter', 0) < 120000) {
       store.set('casa.dimAfter', 0);
-      setTimeout(() => toast('Wi-Fi in riavvio: internet torna tra 5–6 minuti'), 400);
+      setTimeout(() => toast('Internet in riavvio: torna tra qualche minuto'), 400);
       setTimeout(() => setDim(true), 2500);
     }
   })();
