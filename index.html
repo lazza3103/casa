@@ -57,12 +57,13 @@
   nav { overflow-y: auto; flex: none; margin: auto -2px; /* centrato in verticale, lontano dalla X */ scrollbar-width: none; padding: 0 2px; }
   nav::-webkit-scrollbar { display: none; }
   .navlabel { font-size: 13px; font-weight: 600; color: var(--muted); padding: 12px 12px 4px; }
+  /* voci del menu grandi quanto permette l'altezza dello schermo (sul pannello ~22px) */
   .navitem {
-    display: flex; align-items: center; gap: 12px; width: 100%;
-    padding: 7px 12px; border: 0; border-radius: 12px; background: transparent;
-    color: var(--text); font: inherit; font-size: 16px; text-align: left; cursor: pointer;
+    display: flex; align-items: center; gap: clamp(10px, 3vh, 14px); width: 100%;
+    padding: clamp(7px, 2.6vh, 13px) 12px; margin: clamp(0px, .6vh, 4px) 0; border: 0; border-radius: 14px; background: transparent;
+    color: var(--text); font: inherit; font-size: clamp(16px, 5.1vh, 22px); text-align: left; cursor: pointer; white-space: nowrap;
   }
-  .navitem svg { font-size: 22px; color: var(--accent); }
+  .navitem svg { font-size: 1.35em; flex: none; color: var(--accent); }
   .navitem.active { background: rgba(255,255,255,.16); font-weight: 600; }
   /* titolo a sinistra, orologio al centro, pulsanti a destra */
   .topbar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; flex: none; padding-bottom: 4px; }
@@ -551,7 +552,7 @@ Luce | lampadina | interruttore`;
   const $ = id => document.getElementById(id);
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 
-  const BUILD = '1f592c0692'; // cambia a ogni versione pubblicata: serve al pannello per accorgersi degli aggiornamenti
+  const BUILD = '2b2b7a3ddf'; // cambia a ogni versione pubblicata: serve al pannello per accorgersi degli aggiornamenti
   let hubDownAt = 0, rainSoon = false, alarmShownFor = null, askCb = null, lastUpdateCheck = Date.now(), wxData = null, airData = null;
   let config = store.get('casa.config.v2', DEFAULT_CONFIG);
   if (store.get('casa.edited', false) !== true) config = DEFAULT_CONFIG;
