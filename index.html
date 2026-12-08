@@ -65,7 +65,8 @@
   }
   .navitem svg { font-size: 1.35em; flex: none; color: var(--accent); }
   .navitem.active { background: rgba(255,255,255,.16); font-weight: 600; }
-  .navitem.navaction { margin-top: clamp(8px, 3vh, 18px); border-top: 1px solid rgba(255,255,255,.1); border-radius: 0 0 14px 14px; font-size: clamp(13px, 3.7vh, 16px); color: var(--muted); }
+  .navitem.navaction { margin-top: clamp(8px, 3vh, 18px); border-top: 1px solid rgba(255,255,255,.1); border-radius: 0 0 14px 14px; font-size: clamp(13px, 3.7vh, 16px); color: var(--muted); white-space: normal; line-height: 1.15; }
+  .navitem span { min-width: 0; }
   /* titolo a sinistra, orologio al centro, pulsanti a destra */
   .topbar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; flex: none; padding-bottom: 4px; }
   .topbar .title { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -553,7 +554,7 @@ Luce | lampadina | interruttore`;
   const $ = id => document.getElementById(id);
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 
-  const BUILD = '4b614f0ec8'; // cambia a ogni versione pubblicata: serve al pannello per accorgersi degli aggiornamenti
+  const BUILD = 'e604c372f0'; // cambia a ogni versione pubblicata: serve al pannello per accorgersi degli aggiornamenti
   let hubDownAt = 0, rainSoon = false, alarmShownFor = null, askCb = null, lastUpdateCheck = Date.now(), wxData = null, airData = null;
   let config = store.get('casa.config.v2', DEFAULT_CONFIG);
   if (store.get('casa.edited', false) !== true) config = DEFAULT_CONFIG;
@@ -955,7 +956,8 @@ Luce | lampadina | interruttore`;
     $('askTitle').textContent = 'Riavviare Internet?';
     $('askText').textContent = 'Router e antenna 5G si spengono e si riaccendono da soli dopo 30 secondi: la connessione torna in qualche minuto. Procedere?';
     $('askYes').textContent = 'Riavvia';
-    askCb = () => (pin || faceId) ? askPin(`Codice per “${it.name}”`, () => run(it, btn)) : run(it, btn);
+    // il codice (o Face ID) è sempre obbligatorio: senza codice impostato il riavvio non parte
+    askCb = () => (pin || faceId) ? askPin(`Codice per “${it.name}”`, () => run(it, btn)) : toast('Imposta prima un codice o il Face ID in ⚙︎');
     $('askBg').classList.add('open');
   }
   // porte e finestre aperte secondo l'ultimo aggiornamento (senza doppioni)
