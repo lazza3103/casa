@@ -147,6 +147,9 @@
   .grid.col1 .tile .nm { white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; font-size: 15px; line-height: 1.2; }
   .grid.col1 .tile .ic { width: 48px; height: 48px; font-size: 30px; }
   .grid.col1 { grid-auto-columns: 240px; grid-template-rows: repeat(3, minmax(0, 1fr)) !important; }
+  .grid.col1.n2 { grid-template-rows: repeat(2, minmax(0, 1fr)) !important; }
+  .grid.col1.n1 { grid-template-rows: minmax(0, 1fr) !important; }
+  .grid.col1.n1 .tile .nm { font-size: 20px; }
   .grid.sq .tile, .grid.sq .tile.big { grid-row: auto; flex-direction: column; align-items: flex-start; justify-content: space-between; padding: 12px; gap: 6px; }
   .grid.sq .tile .ic { width: 38px; height: 38px; font-size: 20px; }
   .grid.sq .tile .nm { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 15px; }
@@ -163,6 +166,7 @@
   .tile.on .ic { background: var(--yellow); color: #fff; }
   .tile.on .st { color: var(--on-muted); }
   .tile.scene.on .ic { color: #ff9f0a; }
+  .tile .st.armedst { color: #ff6961; font-weight: 600; }
   .tile.offline { opacity: .55; }
   .tile.offline .st { color: #ff9f0a !important; font-weight: 600; }
   .tile.offline .ic { background: rgba(255,255,255,.12) !important; color: var(--muted) !important; }
@@ -554,7 +558,7 @@ Luce | lampadina | interruttore`;
   const $ = id => document.getElementById(id);
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 
-  const BUILD = 'e604c372f0'; // cambia a ogni versione pubblicata: serve al pannello per accorgersi degli aggiornamenti
+  const BUILD = 'd18d4fa8de'; // cambia a ogni versione pubblicata: serve al pannello per accorgersi degli aggiornamenti
   let hubDownAt = 0, rainSoon = false, alarmShownFor = null, askCb = null, lastUpdateCheck = Date.now(), wxData = null, airData = null;
   let config = store.get('casa.config.v2', DEFAULT_CONFIG);
   if (store.get('casa.edited', false) !== true) config = DEFAULT_CONFIG;
@@ -700,7 +704,14 @@ Luce | lampadina | interruttore`;
       } else if (g.name) sec.appendChild(el('h3', null, g.name));
       const compact = /^casa$/i.test(page.name) && /^(sicurezza|allarme)$/i.test(g.name); // in Casa: pulsanti allarme in colonna stretta
       const grid = el('div', 'grid' + ((/^(casa|luci)$/i.test(page.name) || isRoomPage(page)) && !onlySensors && !compact ? ' sq' : '') + (compact ? ' col1' : ''));
-      g.items.forEach(it => grid.appendChild(tile(it)));
+      const amode = alarmMode(), armed = ['away', 'night', 'home'].includes(amode);
+      const shown = g.items.filter(it => {
+        const k = secModeOf(it);
+        if (!k || !amode) return true;          // stato sconosciuto: mostro tutto
+        return armed ? k === 'off' : k !== 'off';
+      });
+      if (compact) grid.classList.add('n' + Math.max(1, Math.min(3, shown.length)));
+      shown.forEach(it => grid.appendChild(tile(it)));
       sec.appendChild(grid);
       main.appendChild(sec);
     }
@@ -1006,6 +1017,11 @@ Luce | lampadina | interruttore`;
     $('pinSub').textContent = 'Inserisci il codice o usa il Face ID per disattivarlo';
     return true;
   }
+  // che tasto dell'allarme è: 'away' (fuori casa), 'night' (notte), 'off' (disattiva) o null
+  function secModeOf(it) {
+    const sc = (it.shortcut || '').toLowerCase();
+    return /allarme fuori casa/.test(sc) ? 'away' : /allarme notte/.test(sc) ? 'night' : /cormorano disabilitato/.test(sc) ? 'off' : null;
+  }
   // modalità attuale dell'allarme letta da "Aggiorna dashboard": away / night / home / off
   function alarmMode() {
     const raw = values['allarme'];
@@ -1086,7 +1102,7 @@ Luce | lampadina | interruttore`;
     if (cm && ck && cm === ck) on = true;
     // tasti dell'allarme: si illumina quello della modalità attiva
     const mode = alarmMode(), sc = (it.shortcut || '').toLowerCase();
-    const secMode = /allarme fuori casa/.test(sc) ? 'away' : /allarme notte/.test(sc) ? 'night' : /cormorano disabilitato/.test(sc) ? 'off' : null;
+    const secMode = secModeOf(it);
     if (secMode && mode === secMode) on = true;
     const isScene = !it.toggle && it.scene;
     const isAction = !it.toggle && !isScene;
@@ -1100,6 +1116,7 @@ Luce | lampadina | interruttore`;
     tx.appendChild(el('div', 'nm', it.name));
     if (isOff) tx.appendChild(el('div', 'st', 'Non risponde'));
     else if (it.toggle) tx.appendChild(el('div', 'st', stateText(it)));
+    else if (secMode === 'off' && ['away', 'night', 'home'].includes(mode)) tx.appendChild(el('div', 'st armedst', 'Allarme ' + { away: 'fuori casa', night: 'notte', home: 'casa' }[mode] + ' inserito'));
     b.append(ic, tx);
     if (it.code) { const l = el('span', 'lock'); l.innerHTML = svg('lucchetto'); b.appendChild(l); }
     b.addEventListener('click', () => {
